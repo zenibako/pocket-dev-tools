@@ -162,7 +162,7 @@ def build(case, reuse_native=None):
                '-Wno-deprecated-declarations',
                '-I' + str(case / 'pico8'), '-I' + str(p / 'include'), '-I' + str(z), '-I' + str(p / '.deps/fake-08/libs/miniz'),
               ] + routes.flags(case / 'pico8')
-    paths = [case / 'pico8/runner.cpp', *[p / 'src/runtime' / n for n in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c']],
+    paths = [case / 'pico8/runner.cpp', *routes.runtime_sources(p / 'src/runtime'),
              *[z / (n + '.c') for n in names], p / '.deps/fake-08/libs/miniz/miniz.c']
     objdir = d / 'native-objects'
     def compile_one(job):

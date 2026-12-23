@@ -3,6 +3,16 @@ import json
 import re
 
 
+# Later pico8pocket revisions split these out of runtime.cpp; the app builds them without LTO.
+SPLIT_RUNTIME = ['palette_fast.cpp', 'vm_delegate.cpp']
+
+
+def runtime_sources(directory):
+    """Return a snapshot's runtime files, including split files only when it has them."""
+    names = ['runtime.cpp', *SPLIT_RUNTIME, 'cart.c', 'cart_png.c', 'audio.c']
+    return [directory / name for name in names if name not in SPLIT_RUNTIME or (directory / name).is_file()]
+
+
 def validate(setup, buttons, hash_seed=None, warmup=180, measured=3, frames=600, trace_gc=False):
     route = {}
     if setup:

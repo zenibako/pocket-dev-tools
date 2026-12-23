@@ -22,6 +22,19 @@ spec.loader.exec_module(api)
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_runtime_sources_follow_the_snapshot(self):
+        import route
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            for name in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c', 'bbs.c']:
+                (root / name).touch()
+            names = lambda: [path.name for path in route.runtime_sources(root)]
+            self.assertEqual(names(), ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c'])
+            for name in route.SPLIT_RUNTIME:
+                (root / name).touch()
+            self.assertEqual(names(), ['runtime.cpp', 'palette_fast.cpp', 'vm_delegate.cpp',
+                                       'cart.c', 'cart_png.c', 'audio.c'])
+
     def test_platform_clock_identity_rejects_mismatched_provenance(self):
         with tempfile.TemporaryDirectory() as root:
             case = Path(root)

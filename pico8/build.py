@@ -29,7 +29,8 @@ def build():
            '-fno-rtti', '-fno-threadsafe-statics', '-include', 'stdlib.h',
            '-include', str(p / 'include/p8p/vm_fasttext.h'), '-I' + str(p / 'src/compat/cxx')]
     jobs = [(z / (name + '.c'), cpp) for name in names]
-    jobs += [(p / 'src/runtime' / name, cpp) for name in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c']]
+    jobs += [(path, cpp + ['-fno-lto'] * (path.name in routes.SPLIT_RUNTIME))
+             for path in routes.runtime_sources(p / 'src/runtime')]
     jobs += [(ROOT / 'pico8/runner.cpp', cpp), (ROOT / 'source/.deps/fake-08/libs/miniz/miniz.c', ['-std=c11']),
              (ROOT / 'platform/bridge.c', ['-std=c11', '-fno-lto']), (ROOT / 'platform/start.S', []),
              (ROOT / 'pico8/clock.c', ['-std=c11'])]
