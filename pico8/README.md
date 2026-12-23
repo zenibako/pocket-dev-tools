@@ -5,9 +5,10 @@ This experimental second workload follows the boundary in
 separate deterministic cart route, checkpoint and output oracles. The existing
 Butterscotch inputs and baseline remain unchanged. Pico8Pocket's
 `docs/architecture.md` identifies its shipped platform as **os20**; this
-adapter historically ran **os25**. New performance cases can select a separate
-**os20 at 90 MHz** platform with `--platform os20`. Existing os25 cases and the
-Butterscotch baseline remain unchanged. Simulated timings cannot be presented
+adapter historically ran **os25**, then a separate **os20 at 90 MHz**. New cases
+default to `rt95-os20`: the os20 of pocket-runtime-ad16c2c (core 1.0, 95 MHz,
+128 KiB D-cache), which Pico8Pocket pins. Existing os25 and 90 MHz os20 cases and
+the Butterscotch baseline remain unchanged. Simulated timings cannot be presented
 as physical Pocket performance.
 
 Scene reports: [Celeste 2](CELESTE2-OS20.md), [Moss Moss](MOSS-OS20.md),
@@ -47,28 +48,35 @@ the [iterator/callback A/B experiments](ITERATOR-OS20.md), and the
 [Moss recovery and the dense iterator](MOSS-REGRESSION-FIX-OS20.md),
 and [the unused-helper cleanup comparison](HELPER-CLEANUP-OS20.md).
 
-Build the os20 platform once before creating os20 cases:
+Import the runtime and build its platform once before creating cases:
 
 ```sh
+python3 runtimes.py import --core /path/to/openfpgaCore --netlists /path/to/VexiiRiscv
 python3 pico8/cpu_platform.py build --jobs 4
 python3 pico8/cpu_platform.py verify
 python3 pico8/run.py create --source /absolute/pico8pocket \
-  --archive /absolute/carts.zip --name os20-fixed --platform os20 \
+  --archive /absolute/carts.zip --name rt95-fixed \
   --hash-seed 0x5eed1234 --measure-frames 12
 ```
 
-The launcher privately copies the locked CPU sources and generates the frozen
-OS `8318f25` os20 configuration (the older 90 MHz os20; it is not the
-pocket-runtime-19d9d50 os20 at 100 MHz that Butterscotch's `rt-os20` platform
-uses): dual issue, 32 KiB I-cache, 64 KiB D-cache,
+`rt95-os20` uses the RTL and fitted netlist pinned in
+[`runtimes/pocket-runtime-ad16c2c.json`](../runtimes/pocket-runtime-ad16c2c.json),
+the same platform Butterscotch replays on. Its lock sets the 95 MHz clock and the
+700-cycle refresh interval that the build checks. `rt95-os25`, `rt-os20` and
+`rt-os25` can be selected the same way with `--platform`.
+
+`--platform os20` on both commands is the historical 90 MHz model, for extending
+cases that used it. The launcher privately copies the locked CPU sources and
+generates the frozen OS `8318f25` os20 configuration: dual issue, 32 KiB I-cache, 64 KiB D-cache,
 reduced-accuracy FMA and a 4-slot/32-operation store buffer. It resolves os20's
 production SDRAM/GPU macros, including the 660-cycle refresh interval, sets the
 peripheral clock register to 90 MHz, scales the 74 MHz bridge clock ratio, vsync
 and diagnostic scanout cadence, and records CPU/simulator/source hashes. Each
-os20 replay reads and validates the actual MMIO clock register before timing.
+runtime or os20 replay reads and validates the actual MMIO clock register before timing.
 Completed platform builds are preserved; `rtl` can resume an incomplete build.
 
-**Production provenance:** Resolve the current runtime identity from
+**Production provenance:** The rest of this paragraph is about the historical 90 MHz
+os20. Resolve the current runtime identity from
 Pico8Pocket's `scripts/fetch-deps.sh`. As checked on 2026-10-16, it pins
 `zenibako/openfpgaCore` at `a58aacd` and release `pocket-runtime-a58aacd`:
 the `92202ab` FPGA fit with BRAM bootloader/OS `.fasttext` re-patched by the
@@ -85,8 +93,7 @@ pin and recaptured evidence.
 The existing chip model retains conservative cycle timing checks. The compiler,
 allocator, omitted OS/presentation work and cold caches remain harness limits.
 Single-lane os25 instruction/pipeline observers are not validated for dual-issue
-os20. The existing `create` default remains os25 for workflow compatibility;
-use `--platform os20` explicitly for Pico8 performance experiments.
+os20. Compare baseline and candidate cases on the same platform.
 
 Create an independent private case from the cloned, dependency-prepared port
 and a supplied ZIP. Only `.p8` and `.p8.png` entries are copied; bundled desktop
@@ -96,7 +103,7 @@ filesystem destinations. The sole Docker mount is the case itself.
 ```sh
 python3 pico8/run.py create --source /absolute/pico8pocket \
   --archive /absolute/carts.zip --name supplied-20261010 \
-  --platform os20 --hash-seed 0x5eed1234
+  --hash-seed 0x5eed1234
 python3 pico8/run.py build --case EXACT_CASE
 python3 pico8/run.py native --case EXACT_CASE --jobs 4
 python3 pico8/run.py capture --case EXACT_CASE --jobs 4
@@ -131,7 +138,7 @@ video presentation. Hashing/logging between samples can affect later caches.
 
 `report` writes `REPORT.md`, `results.json` and `FPS.csv` for every supplied
 cart. The FPS table records the selected platform and target rate and estimates
-runtime capacity as its recorded clock (90 MHz os20 or 100 MHz os25) divided by
+runtime capacity as its recorded clock (95 MHz for `rt95-os20`) divided by
 mean cycles over the recorded replay window, capped at the target rate.
 The CSV also retains uncapped capacity and mean simulated frame time. A cart
 that fails before replay has a target rate where available, but no estimate.
@@ -192,7 +199,7 @@ Native evidence import now also checks benchmark headers and route flags.
 ```sh
 python3 pico8/run.py create --source /absolute/pico8pocket \
   --archive /absolute/carts.zip --name fixed-gc \
-  --platform os20 --hash-seed 0x5eed1234 --measure-frames 12 --trace-gc
+  --hash-seed 0x5eed1234 --measure-frames 12 --trace-gc
 python3 pico8/run.py build --case EXACT_CASE
 python3 pico8/run.py native --case EXACT_CASE --cart 023
 python3 pico8/run.py trace --case EXACT_CASE --cart 023

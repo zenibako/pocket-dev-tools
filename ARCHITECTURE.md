@@ -7,12 +7,12 @@ and setup, not the CPU configuration or the game runtime used in the baseline.
 | Layer | Current implementation | Reuse |
 | --- | --- | --- |
 | Dependency setup | `bootstrap.py`, input manifest, CPU lock | Hash-checked isolated source copies |
-| CPU/memory platform | OS os25 RTL, chip models and Verilator wrappers in `harness.py`; pinned runtime RTL and fitted netlists via `runtimes.py` (`runtimes/*.json`) | os25 CPU, caches, bus fabric, SDRAM/BRAM and memory delivery checks; 19d9d50 os25/os20 platforms for revision experiments |
+| CPU/memory platform | OS os25 RTL, chip models and Verilator wrappers in `harness.py`; pinned runtime RTL and fitted netlists via `runtimes.py` (`runtimes/*.json`) | os25 CPU, caches, bus fabric, SDRAM/BRAM and memory delivery checks; ad16c2c (95 MHz) and 19d9d50 (100 MHz) os25/os20 platforms for revision experiments |
 | Build launchers | `run.py`, Dockerfiles | Single-directory build isolation and toolchain |
 | VM workload | `workloads.c`, `services.c`, `battle_replay.*`, `battle_fixtures.py`, `capture/` | Butterscotch BC16/BC17 and event transcripts |
 | Complete frames | `fullframe/` | Butterscotch game-loop checkpoint, rendering/audio platform, QEMU capture and RTL replay |
 | Hardware calibration | `calibration.py`, `calibration/` | One SDK ELF with normal hardware entry and separate bare RTL entry; asset-free numerical/renderer probes, QEMU oracles and passive pipeline counters |
-| Experimental Pico8 runtime | `pico8/` | Independent cart snapshot, deterministic RV32 checkpoint, indexed pixels/palette/PCM oracles; historical os25 replay and separately pinned os20/90 MHz configuration |
+| Experimental Pico8 runtime | `pico8/` | Independent cart snapshot, deterministic RV32 checkpoint, indexed pixels/palette/PCM oracles; historical os25 replay and historical os20/90 MHz configuration; new cases use the ad16c2c os20 |
 
 The repository also owns shared release guidance in `docs/RELEASING.md` and
 `.agents/skills/pocket-release/`; consumer projects keep their own release

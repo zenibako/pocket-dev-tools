@@ -11,10 +11,11 @@ Private inputs, saves and generated evidence stay ignored and are not included.
 
 A cycle-level simulator for openfpgaOS applications: the os25 (and Pico8Pocket's
 os20) VexiiRiscv CPU with the Pocket cache, fabric, SDRAM and BRAM model under
-Verilator, plus pinned runtime platforms that replay Butterscotch on the
-pocket-runtime-19d9d50 os25 and os20 netlists it ships with. Every timing it
-reports is **simulated** at the case's recorded clock (100 MHz os25 and both
-19d9d50 platforms, 90 MHz for the Pico8Pocket os20 adapter). Hardware behaviour needs a separate Pocket run; see
+Verilator, plus pinned runtime platforms that replay Butterscotch and Pico8Pocket
+on the netlists of a published runtime. New cases default to `rt95-os20`: core 1.0
+(pocket-runtime-ad16c2c) at 95 MHz. Every timing it reports is **simulated** at
+the case's recorded clock (95 MHz for ad16c2c, 100 MHz for 19d9d50 and the frozen
+os25, 90 MHz for the historical Pico8Pocket os20). Hardware behaviour needs a separate Pocket run; see
 [calibration/README.md](calibration/README.md).
 
 ## Repository layout
@@ -48,10 +49,11 @@ RTL with Verilator. Its first workload is the Butterscotch interpreter running
 Undertale and Deltarune Chapter 1. Builds mount only this repository in Docker.
 They do not access an active game-port checkout or an SD card.
 
-Butterscotch releases ship the os20 bitstream of pocket-runtime-19d9d50
-(zenibako/butterscotch-pocket#132). `experiments.py run --cpu-platform rt-os20`
-replays revisions on that runtime's RTL and fitted os20 netlist, and `rt-os25`
-on its os25; the frozen os25 model remains the default. See
+`experiments.py run` replays revisions on `rt95-os20` by default: the RTL and fitted
+os20 netlist of pocket-runtime-ad16c2c, which Butterscotch and
+Pico8Pocket now pin. `rt95-os25` is its
+os25, `rt-os20`/`rt-os25` are the earlier 100 MHz pocket-runtime-19d9d50, and `os25`
+is the frozen model behind existing baselines. See
 [runtime platforms](bench/README.md#runtime-platforms).
 
 The CPU/cache/fabric/SDRAM/BRAM infrastructure can support other os25 applications.
@@ -61,7 +63,7 @@ adding another core requires its own workload and oracles. See
 
 An experimental [Pico8Pocket runtime adapter](pico8/README.md) runs supplied
 cartridges through native smoke tests, repeated RV32 checkpoints and same-ELF
-os25 frame replay, and a separately pinned os20/90 MHz platform for new cases.
+os25 frame replay, and new cases on the `rt95-os20` runtime platform.
 Pico8Pocket ships os20. Historical os25 results describe the runtime on that
 platform; the os20 adapter matches its documented configuration, with exact
 shipped-bitstream source equivalence and physical performance still unproven.
@@ -120,12 +122,12 @@ device timing separate. Result collection does not add new RTL workloads or
 device exporters.
 
 [Platform profiles and experiments](benchmarks/PLATFORMS.md) bind intended
-OS/bitstream/loader/CPU identities, show independent os20/os25 × 90/100 MHz
+OS/bitstream/loader/CPU identities, show independent os20/os25 × 90/95/100 MHz
 coverage, and support controlled device comparisons with explicit varying
 factors. These declarations do not extend simulation or establish flashed
 hardware identity.
 For a new port, [project profile selection](benchmarks/SELECTION.md) starts with
-a compatible shortlist and representative device workloads. The four catalog
+a compatible shortlist and representative device workloads. The six catalog
 cells are optional candidates, not mandatory per-project support targets.
 Whole-configuration comparison supports profiles requiring different application
 ELFs, with a required explanation and explicit build/platform differences.

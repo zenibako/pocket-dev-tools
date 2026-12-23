@@ -27,6 +27,22 @@ class RuntimeLockTests(unittest.TestCase):
         self.assertTrue(all(name.startswith(tuple(lock['export'])) for name in lock['sources']))
         self.assertIn('src/fpga/targets/pocket/variants/os20.mk', lock['sources'])
 
+    def test_current_lock_is_core_1_0_at_95_mhz(self):
+        lock = runtimes.locks()[runtimes.CURRENT]
+        self.assertEqual(lock['commit'][:7], 'ad16c2c')
+        self.assertEqual(set(lock['platforms']), {'rt95-os25', 'rt95-os20'})
+        self.assertIn(runtimes.CURRENT_OS20, lock['platforms'])
+        for name, entry in lock['platforms'].items():
+            self.assertEqual((entry['clock_hz'], entry['refresh_interval']), (95000000, 700))
+            self.assertEqual(entry['variant'], name.removeprefix('rt95-'))
+            self.assertIn('128 KB D$', entry['cpu'])
+        self.assertTrue(all(name.startswith(tuple(lock['export'])) for name in lock['sources']))
+        self.assertIn('src/fpga/targets/pocket/megafunctions/mf_pllram_95.v', lock['sources'])
+
+    def test_scanout_row_cycles_follow_the_clock(self):
+        # 3175 and 2858 are the values existing 100 and 90 MHz cases recorded.
+        self.assertEqual([runtimes.scan_period(mhz * 1000000) for mhz in (90, 95, 100)], [2858, 3016, 3175])
+
     def test_frozen_default_cannot_be_shadowed(self):
         self.assertNotIn('os25', runtimes.platforms())
 

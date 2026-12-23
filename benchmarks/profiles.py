@@ -8,6 +8,7 @@ import re
 from .model import number, text, validate_metadata
 
 
+CLOCKS = (90000000, 95000000, 100000000)
 _PROFILE_FIELDS = {'schema_version', 'id', 'variant', 'clock_hz', 'cpu', 'sources',
                    'artifacts', 'features'}
 _CPU_FIELDS = {'isa', 'issue_width', 'icache_bytes', 'dcache_bytes', 'config_sha256'}
@@ -48,8 +49,8 @@ def validate_profile(profile):
     if profile['variant'] not in ('os20', 'os25'):
         raise ValueError('profile.variant must be os20 or os25')
     number(profile['clock_hz'], 'profile.clock_hz', integer=True, minimum=1)
-    if profile['clock_hz'] not in (90000000, 100000000):
-        raise ValueError('profile.clock_hz must be 90000000 or 100000000')
+    if profile['clock_hz'] not in CLOCKS:
+        raise ValueError('profile.clock_hz must be 90000000, 95000000 or 100000000')
     cpu = _fields(profile['cpu'], _CPU_FIELDS, 'profile.cpu')
     text(cpu['isa'], 'profile.cpu.isa')
     number(cpu['issue_width'], 'profile.cpu.issue_width', integer=True, minimum=1)

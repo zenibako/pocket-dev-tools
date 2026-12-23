@@ -220,6 +220,36 @@ class RegressionTest(unittest.TestCase):
         unaligned = dict(config, alignment=False)
         self.assertEqual(regression.config_key(unaligned), regression.config_key(dict(unaligned, loop_align=None)))
 
+    def test_runtime_platform_case_records_its_clock(self):
+        base = self.case('baseline')
+        config = json.loads((base / 'experiment.json').read_text())
+        runtime = self.root / 'runtime'
+        for name in ['build/rtl', 'build/fullframe/rtl']:
+            (runtime / name).mkdir(parents=True)
+        source = self.root / 'experiments/snapshots/clock'
+        (source / 'inputs').mkdir(parents=True)
+        for name in ['input-manifest.json', 'snapshot.json']:
+            shutil.copy2(base / name, source / name)
+        options = {f: config[f] for f in regression.FIELDS
+                   if f not in ['first_frame', 'adapter_sources', 'launcher_sha256', 'kind']}
+        for platform, clock in [('os25', None), ('rt-os20', None), ('rt95-os20', 95000000)]:
+            with self.subTest(platform=platform), \
+                    patch.object(experiments, 'platform', return_value=runtime), \
+                    patch.object(experiments, 'tooling', lambda root: root.mkdir(parents=True)):
+                case = experiments.create_case(argparse.Namespace(**options, snapshot='clock', cpu_platform=platform), 'timing')
+                self.assertEqual(json.loads((case / 'experiment.json').read_text()).get('clock_hz'), clock)
+
+    def test_milliseconds_and_audio_follow_the_recorded_clock(self):
+        text = 'FRAMEHARNESS PASS HAL init\n' + 'FRAMERESULT 1 9500000 1 2 3 1 6 7 8\n' * 3
+        self.assertEqual([r['simulated_ms'] for r in regression.log_rows(text, 95000000)], [100.0] * 3)
+        self.assertEqual([r['simulated_ms'] for r in regression.log_rows(text)], [95.0] * 3)
+        result = dict(config=dict(audio='realtime', clock_hz=95000000), rows=[dict(cycles=9500000)],
+                      frame_costs=[dict(audio_pairs_consumed=4800)])
+        experiments.check_audio_costs(result)
+        del result['config']['clock_hz']
+        with self.assertRaisesRegex(ValueError, 'Realtime audio'):
+            experiments.check_audio_costs(result)
+
     def test_generated_candidates_preserve_ordered_flags_in_real_case_configuration(self):
         flags = ['-DCOUNT=2', '-DENABLE_VM_GML_PROFILER', '-UENABLE_VM_GML_PROFILER']
         base = self.case('baseline', extra_cflags=flags)

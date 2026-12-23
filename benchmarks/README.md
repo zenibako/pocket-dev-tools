@@ -6,7 +6,7 @@ It needs Python 3.10+ with no additional dependencies. Run commands from the
 `pocket-harness` root.
 
 Use [Platform profiles and experiments](PLATFORMS.md) to bind actual artifacts,
-track os20/os25 × 90/100 MHz coverage, and compare intentional platform changes.
+track os20/os25 × 90/95/100 MHz coverage, and compare intentional platform changes.
 The default software comparison keeps platform settings fixed.
 For a new port, [choose a project-specific shortlist](SELECTION.md) and evaluate
 which compatible profile meets its goals. Every matrix cell need not be supported.
@@ -251,7 +251,7 @@ python3 -m unittest test_benchmarks test_platform_profiles test_platform_compari
 
 VVVVVV/Pico8Pocket need device-side durable exporters and build manifests to
 eliminate manual transcription/attribution. The separate
-[Pico8 adapter](../pico8/README.md) provides bounded os20/90 MHz replay; exact
+[Pico8 adapter](../pico8/README.md) provides bounded os20 replay; exact
 equivalence to a packaged hardware bitstream remains unproven. Its reports are
 not accepted by the Butterscotch-only `harness-revision` importer. VVVVVV still
 needs its own target replay adapter. Result-format adapters do not extend replay

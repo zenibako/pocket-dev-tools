@@ -26,7 +26,7 @@ Choose representative workloads and project acceptance criteria before sampling.
 Record the accepted source revision, application and asset hashes, platform/core
 identity, compiler/version/ordered flags, native replacements, instrumentation,
 memory placement, pacing, input route, seed, warmup and sample/frame roster.
-Select profiles the project actually supports; four-cell coverage is not required.
+Select profiles the project actually supports; full-matrix coverage is not required.
 
 Run the project's independent correctness tests and reproducibility checks.
 Where replay exists, require same-binary capture/replay agreement and the

@@ -63,7 +63,7 @@ class NewProjectSelectionTests(unittest.TestCase):
             self.assertEqual(status, 0, err)
             cells = json.loads(out)['rows'][0]['cells']
             self.assertEqual(sum(c['counts']['total'] for c in cells), 2)
-            self.assertEqual(sum(c['status'] == 'untested' for c in cells), 2)
+            self.assertEqual(sum(c['status'] == 'untested' for c in cells), 4)
             self.assertTrue(all(c['counts']['failures'] == 0 for c in cells))
             self.assertEqual(self.cli(root, 'compare', *runs)[0], 2)
             status, out, err = self.cli(root, 'compare', *runs, '--mode', 'platform', '--vary', 'clock', '--vary', 'variant')
@@ -87,7 +87,7 @@ class NewProjectSelectionTests(unittest.TestCase):
             self.assertEqual(status, 0, err)
             row = json.loads(out)['rows'][0]
             self.assertEqual(row['scope']['project'], 'nova-pocket')
-            self.assertEqual([c['status'] for c in row['cells']], ['untested'] * 4)
+            self.assertEqual([c['status'] for c in row['cells']], ['untested'] * 6)
         with self.assertRaises(ValueError):
             coverage_matrix([], project='../nova')
 

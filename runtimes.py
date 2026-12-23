@@ -16,6 +16,9 @@ import shutil
 import subprocess
 import tarfile
 
+# The runtime new cases use. Older locks stay selectable by platform name.
+CURRENT = 'pocket-runtime-ad16c2c'
+CURRENT_OS20 = 'rt95-os20'
 ROOT = Path(__file__).resolve().parent
 LOCKS = ROOT / 'runtimes'
 NETLIST_DIR = 'src/fpga/vendor/vexriscv/VexiiRiscv'
@@ -42,6 +45,11 @@ def platforms():
                 raise ValueError('Duplicate runtime platform name: ' + name)
             found[name] = (runtime, lock, entry)
     return found
+
+
+def scan_period(clock_hz):
+    """CPU cycles per 60 Hz, 525-line scanout row, rounded up (3175 at 100 MHz)."""
+    return -(-clock_hz // (60 * 525))
 
 
 def tree(runtime):
@@ -102,11 +110,11 @@ def main():
     parser = argparse.ArgumentParser(description='Pinned openfpgaCore runtime platforms')
     commands = parser.add_subparsers(dest='command', required=True)
     imported = commands.add_parser('import')
-    imported.add_argument('--runtime', default='pocket-runtime-19d9d50')
+    imported.add_argument('--runtime', choices=locks(), default=CURRENT)
     imported.add_argument('--core', type=Path, required=True, help='local zenibako/openfpgaCore clone containing the commit')
     imported.add_argument('--netlists', type=Path, required=True, help='directory holding the pinned VexiiRiscv_<variant>.v files')
     checked = commands.add_parser('verify')
-    checked.add_argument('--runtime', default='pocket-runtime-19d9d50')
+    checked.add_argument('--runtime', choices=locks(), default=CURRENT)
     args = parser.parse_args()
     if args.command == 'import':
         import_runtime(args.runtime, args.core, args.netlists)

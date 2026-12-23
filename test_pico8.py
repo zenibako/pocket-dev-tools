@@ -36,6 +36,30 @@ class BenchmarkTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'provenance'):
                     api.checked(case)
 
+    def test_runtime_platform_requires_its_own_clock_and_mmio_line(self):
+        with tempfile.TemporaryDirectory() as root:
+            case = Path(root); folder = case/'carts/000'; dest = folder/'quiet'; dest.mkdir(parents=True)
+            identity = dict(name='rt95-os20',clock_hz=95000000,cpu_sha256='cpu',simulator_sha256='sim',scan_period=3016)
+            manifest = dict(files={}, measured_frames=1, warmup_frames=180, platform_name='rt95-os20', clock_hz=95000000,
+                            cpu_sha256='cpu', simulator_sha256='sim', scan_period=3016, platform_manifest=identity)
+            row=[180,1,2,3,1600,0,30,0]
+            (folder/'capture.json').write_text(json.dumps(dict(prepared={},rows=[row])))
+            log='=== UART BEGIN ===\nPICOCPU 95000000\nPICOFRAME 180 9500000 00000001 00000002 00000003 1600 0 30\nPICOHARNESS PASS HAL init\n=== UART END ===\n'
+            log+='SDRAM errors=0\nR mismatches=0  scanout mismatches=0  rlast slips=0  orphan beats=0  DRAM strikes=0\nWCONF: mism=0 spurious=0 exp_fifo=0 aw_fifo=0 run_left=0\n'
+            with patch.object(api,'PRIVATE',case):
+                for change, error in [(dict(clock_hz=90000000),'platform/clock'),(dict(scan_period=2858),'scanout cadence')]:
+                    (case/'case.json').write_text(json.dumps(dict(manifest, **change)))
+                    with self.assertRaisesRegex(ValueError, error):
+                        api.checked(case)
+                (case/'case.json').write_text(json.dumps(manifest))
+                (dest/'rtl.log').write_text(log.replace('PICOCPU 95000000','PICOCPU 90000000'))
+                with self.assertRaisesRegex(ValueError,'MMIO clock validation'):
+                    api.finish_replay(case,dict(id='000'),'quiet',False,0)
+                (dest/'rtl.log').write_text(log)
+                result=api.finish_replay(case,dict(id='000'),'quiet',False,0)
+            self.assertTrue(result['passed'])
+            self.assertEqual(result['simulated_ms'],[100.0])
+
     def test_replay_converts_actual_platform_cycles_and_legacy_os25(self):
         for platform, expected_ms in [('os20',100.0), ('os25',90.0)]:
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as root:

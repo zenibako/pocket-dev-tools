@@ -2,12 +2,13 @@
 
 Use one explicit profile per actual OS/CPU/clock/artifact combination. `os20`
 and `os25` are variant labels; neither determines the clock or cache sizes.
-The coverage reporter always shows these four independent cells:
+The coverage reporter always shows these six independent cells (95 MHz is core 1.0,
+pocket-runtime-ad16c2c):
 
-| Variant | 90 MHz | 100 MHz |
-| --- | --- | --- |
-| os20 | separate profile and device evidence | separate profile and device evidence |
-| os25 | separate profile and device evidence | separate profile and device evidence |
+| Variant | 90 MHz | 95 MHz | 100 MHz |
+| --- | --- | --- | --- |
+| os20 | separate profile and device evidence | separate profile and device evidence | separate profile and device evidence |
+| os25 | separate profile and device evidence | separate profile and device evidence | separate profile and device evidence |
 
 These are independent catalog axes, not mandatory support targets for each
 project. Evaluate a compatible shortlist and record why other profiles are
@@ -20,10 +21,10 @@ or works on hardware. Profiles declare intended artifacts. They do not attest
 what was flashed. The collector reads files and writes private Mac-side records;
 it does not build a core, deploy it or write to the card. The `harness-revision`
 importer remains limited to the pinned os25/100 MHz Butterscotch report format.
-The separate [Pico8 replay adapter](../pico8/README.md) can use os20/90 MHz;
+The separate [Pico8 replay adapter](../pico8/README.md) runs on `rt95-os20`;
 profile registration does not establish equivalence to its simulated platform.
-Butterscotch revision replay can also select the pinned pocket-runtime-19d9d50
-os25/os20 platforms (`--cpu-platform`, both 100 MHz). Those are simulation
+Butterscotch revision replay can also select the pinned runtime platforms
+(`--cpu-platform`, 95 MHz ad16c2c or 100 MHz 19d9d50). Those are simulation
 platforms, not device profiles; keep their evidence in separate rows.
 
 ## Create a profile from actual artifacts
@@ -213,7 +214,7 @@ remain fixed. If the port requires a different ELF for a new SDK/OS, that pair
 does not qualify as a controlled platform-only experiment.
 
 Output retains literal-unit deltas and every declared profile/metadata
-difference, including binary hashes. It never rescales timings by 90/100.
+difference, including binary hashes. It never rescales timings by clock.
 Several varying factors describe a combined change without isolating causality.
 Paired repeated device trials, independent project correctness and gameplay,
 launch/save/audio/sleep checks remain separate requirements. Preserve the

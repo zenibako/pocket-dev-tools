@@ -36,7 +36,7 @@ def selected(matrix, variant='os25', clock=100000000, row=0):
 
 
 class CoverageTests(unittest.TestCase):
-    def test_empty_selection_has_all_four_untested_cells(self):
+    def test_empty_selection_has_every_untested_cells(self):
         matrix = coverage_matrix([], project='butterscotch', game='undertale', case_id='route')
         self.assertEqual(len(matrix['rows']), 1)
         row = matrix['rows'][0]
@@ -44,13 +44,13 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(row['scope']['game'], 'undertale')
         self.assertEqual(row['scope']['case']['id'], 'route')
         self.assertEqual([(c['variant'], c['clock_hz']) for c in row['cells']],
-                         [('os20', 90000000), ('os20', 100000000),
-                          ('os25', 90000000), ('os25', 100000000)])
+                         [('os20', 90000000), ('os20', 95000000), ('os20', 100000000),
+                          ('os25', 90000000), ('os25', 95000000), ('os25', 100000000)])
         self.assertTrue(all(c['status'] == 'untested' for c in row['cells']))
 
     def test_profiles_register_all_permutations_without_device_claims(self):
         profiles = [profile(v, c) for v in ('os20', 'os25')
-                    for c in (90000000, 100000000)]
+                    for c in (90000000, 95000000, 100000000)]
         matrix = coverage_matrix([], profiles)
         for cell in matrix['rows'][0]['cells']:
             self.assertEqual(cell['status'], 'profile_registered')
@@ -58,9 +58,9 @@ class CoverageTests(unittest.TestCase):
             self.assertEqual(cell['counts']['device_observed'], 0)
             self.assertEqual(cell['run_ids'], [])
 
-    def test_four_cells_are_independent_and_do_not_contain_timing_aggregates(self):
+    def test_cells_are_independent_and_do_not_contain_timing_aggregates(self):
         values = [run(f'{v}-{c}', variant=v, clock=c)
-                  for v in ('os20', 'os25') for c in (90000000, 100000000)]
+                  for v in ('os20', 'os25') for c in (90000000, 95000000, 100000000)]
         original = copy.deepcopy(values)
         matrix = coverage_matrix(values)
         self.assertEqual(len(matrix['rows']), 1)

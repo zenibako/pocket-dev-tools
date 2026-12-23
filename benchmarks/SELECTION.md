@@ -1,9 +1,9 @@
 # Choose a platform for a project
 
 The goal is the best supported configuration for this project's workloads.
-Each project evaluates a shortlist of plausible profiles. The four-cell matrix
+Each project evaluates a shortlist of plausible profiles. The six-cell matrix
 is an inventory of evidence; it does not require every project to build, support
-or test all four combinations. An unselected cell is not a failing requirement.
+or test all six combinations. An unselected cell is not a failing requirement.
 
 Start from [platform identities and commands](PLATFORMS.md) and the project's
 architecture/build decisions. Existing project results can suggest candidates;
@@ -80,7 +80,7 @@ python3 -m benchmarks import --format device-summary \
 Repeat collection/import for the other candidate and actual repeated trials.
 Use the printed bundle paths with `verify` and `matrix --runs ... --project
 nova-pocket`. Pass only relevant registered profiles. The matrix still shows
-all four axes; interpret them through the project's shortlist. Different
+all six cells; interpret them through the project's shortlist. Different
 application binaries produce separate evidence scopes.
 
 ## Choose a comparison and record the decision
