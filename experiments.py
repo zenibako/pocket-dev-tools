@@ -212,6 +212,10 @@ def create_case(args, kind):
     if getattr(args, 'cpu_platform', 'os25') != 'os25':
         # Recorded only for runtime platforms, so frozen os25 case identities are unchanged.
         config['cpu_platform'] = args.cpu_platform
+        clock_hz = runtimes.platforms()[args.cpu_platform][2]['clock_hz']
+        if clock_hz != 100000000:
+            # Firmware audio pacing, scanout cadence and milliseconds follow this clock.
+            config['clock_hz'] = clock_hz
     if getattr(args, 'loop_align', None) is not None:
         # Recorded only when given, so existing case identities are unchanged.
         if not args.alignment:
@@ -362,7 +366,7 @@ def check_audio_costs(result):
         # Queue consumption must cover the whole timed frame, including time
         # after its final game poll. Allow a small margin for boundary MMIO and
         # bookkeeping outside the measured interval, plus fractional rounding.
-        expected = row['cycles'] * 48000 / 100000000
+        expected = row['cycles'] * 48000 / result['config'].get('clock_hz', 100000000)
         if abs(costs['audio_pairs_consumed'] - expected) > 64:
             raise ValueError('Realtime audio consumption does not cover the complete frame')
 
@@ -467,8 +471,8 @@ def main():
     run.add_argument('--alignment', action='store_true')
     run.add_argument('--loop-align', type=int, choices=[8, 16, 32, 64],
                      help='loop alignment with --alignment (default 64; the 19d9d50 SDK uses 8)')
-    run.add_argument('--cpu-platform', default='os25', choices=['os25', *runtimes.platforms()],
-                     help='os25 = frozen model (default); rt-* = a pinned runtime from runtimes/*.json')
+    run.add_argument('--cpu-platform', default=runtimes.CURRENT_OS20, choices=['os25', *runtimes.platforms()],
+                     help='default: rt95-os20, the os20 of the current runtime; rt* = a pinned runtime from runtimes/*.json; os25 = frozen model')
     run.add_argument('--extra-cflags', default='', help='Ordered -DNAME[=VALUE]/-UNAME experiment switches')
     run.add_argument('--variant', choices=['sdram', 'bram'], default='bram')
     run.add_argument('--traffic', choices=['quiet', 'scanout'], default='quiet')

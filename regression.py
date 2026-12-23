@@ -66,13 +66,13 @@ def checked_path(root, name):
     return path
 
 
-def log_rows(text):
+def log_rows(text, clock_hz=100000000):
     rows = []
     for match in re.finditer(r'^FRAMERESULT (\d+) (\d+) ([0-9a-f]+) ([0-9a-f]+) ([0-9a-f]+) (\d+) (\d+) (\d+) ([0-9a-f]+)$', text, re.M):
         f, cycles, state, pixels, pcm, pairs, opcodes, events, trace = match.groups()
         rows.append(dict(oracle=[int(f), int(state, 16), int(pixels, 16), int(pcm, 16),
                                 int(pairs), int(opcodes), int(events), int(trace, 16)],
-                         cycles=int(cycles), simulated_ms=int(cycles) / 100000))
+                         cycles=int(cycles), simulated_ms=int(cycles) * 1000 / clock_hz))
     if len(rows) != 3 or 'FRAMEHARNESS PASS HAL init' not in text or 'FRAMEHARNESS FAIL' in text:
         raise ValueError('Incomplete or failed frame log')
     return rows
@@ -243,7 +243,7 @@ def inspect_case(path, traffic):
     for repeat in range(2):
         if 'capture.log' not in capture['repeats'][repeat]:
             raise ValueError('Incomplete repeat capture log')
-        observed = log_rows((directory / f'repeat-{repeat}/capture.log').read_text())
+        observed = log_rows((directory / f'repeat-{repeat}/capture.log').read_text(), config.get('clock_hz', 100000000))
         if [r['oracle'] for r in observed] != rows:
             raise ValueError('Capture rows differ from raw repeat log')
         for index, row in enumerate(rows):
@@ -252,7 +252,7 @@ def inspect_case(path, traffic):
                 geometry.append(dimensions)
     replay_text = (directory / (traffic + '.log')).read_text()
     uart = rtl_uart(replay_text)
-    observed = log_rows(uart)
+    observed = log_rows(uart, config.get('clock_hz', 100000000))
     if observed != result['rows']:
         raise ValueError('Replay rows differ from raw log')
     if any(token not in replay_text for token in MEMORY_CHECKS):

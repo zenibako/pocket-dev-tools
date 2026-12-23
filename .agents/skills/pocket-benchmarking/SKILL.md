@@ -20,7 +20,7 @@ Read the [collector guide](../../../benchmarks/README.md) for metadata, formats,
 transfer paths and comparison rules. Use **os25-harness** for actual supported
 RV32 capture/replay/profiling; read its canonical
 [entry point](../os25-harness/SKILL.md). Result adapters do not add RTL workloads.
-For artifact identity, four-cell coverage and deliberate platform changes, read
+For artifact identity, full-matrix coverage and deliberate platform changes, read
 the [platform workflow](../../../benchmarks/PLATFORMS.md).
 For a new port or a best-profile decision, use the
 [project selection workflow](../../../benchmarks/SELECTION.md).
@@ -78,7 +78,7 @@ PICO-8 record cart hash, logical/visible rates and render skipping separately.
 
 Shortlist profiles compatible with the project's ISA/features, memory and SDK.
 Record candidate, selected, incompatible or deferred profiles with reasons.
-Each project evaluates its own shortlist; four-cell coverage is not a requirement.
+Each project evaluates its own shortlist; full-matrix coverage is not a requirement.
 Choose representative workloads, acceptance targets and metrics before testing.
 
 Register each actual shortlisted combination with `profile create`:
@@ -113,7 +113,7 @@ and timing evidence distinct; overlapping counters and counterfactual modes are
 not additive. Use paired device trials for variability, plus project correctness
 and gameplay/launch/save/audio/sleep checks. The validated RTL applications remain
 Butterscotch Undertale/Deltarune on the pinned os25 model. The separate Pico8
-adapter can select bounded os20/90 MHz replay; read `os25-harness` and
+adapter can select bounded os20 replay (core 1.0, 95 MHz); read `os25-harness` and
 `pico8/README.md` for its exact provenance and limits. VVVVVV replay remains
 outside those workloads. The `harness-revision` evidence importer still accepts
 only its original Butterscotch os25 report format.
@@ -122,7 +122,7 @@ only its original Butterscotch os25 report format.
 
 Run `matrix` with explicitly selected bundles/store directories and registered
 profiles. Every exact workload/application/conditions/backend/device scope shows
-all four cells. Inspect counts and failures, plus unclassified unknown-clock
+all six cells. Inspect counts and failures, plus unclassified unknown-clock
 runs and synthetic exclusions. `profile_registered` is a declaration;
 `device_observed` may be unchecked; `device_reported_pass` retains a source PASS.
 Screenshot transcription never creates correctness PASS. Simulation and host
@@ -154,7 +154,7 @@ including variability and independent correctness/lifecycle results. A tie or
 insufficient evidence is a valid decision. Leave irrelevant profiles unselected.
 
 Preserve all disclosed artifact differences and source limitations. Keep literal
-units, without 90/100 scaling. Multiple varying factors form a combined
+units, without clock scaling. Multiple varying factors form a combined
 experiment; they do not isolate a clock or CPU effect. Profiles and coverage do
 not extend any replay model. Use the workload-specific replay guides separately.
 

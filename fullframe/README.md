@@ -100,7 +100,7 @@ the stack is captured at `0x13f80000..0x13fff000`. The harness allocator splits 
 coalesces blocks within that bound; it is not production musl malloc.
 
 This original workflow stays on the frozen os25 model. Revision experiments can
-replay the same frames on the pinned pocket-runtime-19d9d50 os25/os20 platforms;
+replay the same frames on the pinned runtime platforms (95 MHz core 1.0 by default);
 see [runtime platforms](../bench/README.md#runtime-platforms).
 
 Frame cycle timing uses production MMIO `0x40000004`, surrounding the real loop's

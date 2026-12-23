@@ -22,13 +22,15 @@ def build():
               '-I/work/pico8', '-I/work/sdk/include', '-I' + str(p / 'include'),
               '-I' + str(z), '-I' + str(p / '.deps/fake-08/libs/miniz')] + routes.flags(ROOT / 'pico8')
     platform = json.loads((ROOT / 'case.json').read_text())
-    if platform.get('platform_name') == 'os20':
-        common += ['-DPICO_CPU_HZ=90000000u']
+    if platform.get('platform_manifest'):
+        # Separately pinned platforms check the simulated clock register themselves.
+        common += [f"-DPICO_CPU_HZ={platform['clock_hz']}u"]
     cpp = ['-x', 'c++', '-std=c++17', '-fwrapv', '-DLUA_USE_LONGJMP', '-fno-exceptions',
            '-fno-rtti', '-fno-threadsafe-statics', '-include', 'stdlib.h',
            '-include', str(p / 'include/p8p/vm_fasttext.h'), '-I' + str(p / 'src/compat/cxx')]
     jobs = [(z / (name + '.c'), cpp) for name in names]
-    jobs += [(p / 'src/runtime' / name, cpp) for name in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c']]
+    jobs += [(path, cpp + ['-fno-lto'] * (path.name in routes.SPLIT_RUNTIME))
+             for path in routes.runtime_sources(p / 'src/runtime')]
     jobs += [(ROOT / 'pico8/runner.cpp', cpp), (ROOT / 'source/.deps/fake-08/libs/miniz/miniz.c', ['-std=c11']),
              (ROOT / 'platform/bridge.c', ['-std=c11', '-fno-lto']), (ROOT / 'platform/start.S', []),
              (ROOT / 'pico8/clock.c', ['-std=c11'])]

@@ -148,24 +148,32 @@ applied only inside the new private snapshot.
 
 ## Runtime platforms
 
-`--cpu-platform` selects the CPU and RTL that replay runs on. The default
-`os25` is the frozen model in `inputs/`, so existing baselines and case
-identities are unchanged. `rt-os25` and `rt-os20` are pocket-runtime-19d9d50
-(openfpgaCore `19d9d50`, openfpgaOS API 0.9.1), pinned in
-[`runtimes/pocket-runtime-19d9d50.json`](../runtimes/pocket-runtime-19d9d50.json):
-its RTL sources, and the exact VexiiRiscv netlists fitted into the released
-`os25.rbf_r` and `os20.rbf_r` (both 100 MHz). Butterscotch releases ship os20
-from zenibako/butterscotch-pocket#132 onwards, so use `rt-os20` for current
-releases and `rt-os25` beside it for platform comparisons.
+`--cpu-platform` selects the CPU and RTL that replay runs on:
+
+| Platform | Runtime | Clock | os20 data cache |
+| --- | --- | --- | --- |
+| `rt95-os20` (default), `rt95-os25` | pocket-runtime-ad16c2c, core 1.0 | 95 MHz | 128 KB |
+| `rt-os20`, `rt-os25` | pocket-runtime-19d9d50, API 0.9.1 | 100 MHz | 64 KB |
+| `os25` | frozen model in `inputs/` | 100 MHz | - |
+
+Each runtime lock in [`runtimes/`](../runtimes/) pins the RTL sources and the exact
+VexiiRiscv netlists fitted into the released `os20.rbf_r` and `os25.rbf_r`. All
+ports ship os20. Runs created before core 1.0 used `os25` by default; pass
+`--cpu-platform os25` to extend one. Case identities on the older platforms change
+only through the adapter hashes. `regression.py` reuses the platform its baseline
+recorded. Compare cases only on the same platform: a 95 MHz case differs from a
+100 MHz one in RTL and cache size as well as clock, so do not rescale one into the
+other.
 
 Import the runtime once from a local openfpgaCore clone and the directory that
-holds the pinned netlists (generated files; the import checks every hash):
+holds the pinned netlists (generated files; the import checks every hash). Add
+`--runtime pocket-runtime-19d9d50` for the older one:
 
 ```sh
 python3 runtimes.py import --core /path/to/openfpgaCore --netlists /path/to/VexiiRiscv
 python3 runtimes.py verify
 python3 experiments.py run --snapshot NAME --game undertale --window flowey --kind timing \
-  --alignment --loop-align 8 --cpu-platform rt-os20
+  --alignment --loop-align 8
 ```
 
 The import reads Git objects for the pinned commit only and stays private under
@@ -174,16 +182,19 @@ keyed by the replay adapter and netlist hash, and copied into each case. The
 platform is recorded in the case configuration as `cpu_platform`; reports pair
 traced and timing cases only on the same platform.
 
-Verilator runs the real netlists, so dual issue, the 64 KB os20 data cache,
+Verilator runs the real netlists, so dual issue, the os20 data cache,
 radix-4 division, reduced-accuracy FMA and open-row tracking are modeled as
-fitted. Scanout contention beyond `--traffic scanout`, interrupts, the audio
+fitted. The case records its clock when it is not 100 MHz, and audio pacing,
+scanout cadence, SDRAM refresh and `simulated_ms` follow it. On `rt95-os25` the
+arbiter's GPU write pipeline is not modeled; GPU traffic is idle in these replays.
+Scanout contention beyond `--traffic scanout`, interrupts, the audio
 hardware, SD latency, the production allocator and OS services, and the FPGA
 timing miss are not. The existing cache/pipeline observers were validated on
-single-issue os25 only; do not apply them to `rt-os20` without new checks.
+single-issue os25 only; do not apply them to the os20 platforms without new checks.
 
-The QEMU capture oracle uses IEEE fused multiply-add, like os25. rt-os20's CPU
-uses `--fma-reduced-accuracy`. A float result that differs only on rt-os20 would
-fail its QEMU oracle; compare rt-os20 against rt-os25 RTL outputs (same
+The QEMU capture oracle uses IEEE fused multiply-add, like os25. The os20 CPU
+uses `--fma-reduced-accuracy`. A float result that differs only on os20 would
+fail its QEMU oracle; compare `rt95-os20` against `rt95-os25` RTL outputs (same
 snapshot and configuration) to separate that from a port regression. The
 [19d9d50 results](https://github.com/zenibako/pocket-dev-tools/issues/6) found identical
 outputs in all sampled frames and compare simulated ratios with the Pocket.

@@ -238,7 +238,10 @@ def run(game,variant,traffic,negative=False):
  rmeta=json.loads((rtl/'rtl.json').read_text())
  if sha(rtl/'obj/Vtb_system')!=rmeta['simulator_sha256']:raise RuntimeError('Simulator changed')
  if sha(ROOT/'fullframe/rtl.py')!=rmeta['generator_sha256'] or sha(rtl/'main.cpp')!=rmeta['source_sha256'] or sha(ROOT/'build/rtl/rtl.json')!=rmeta['leaf_rtl_sha256']:raise RuntimeError('RTL source changed; rebuild simulator')
- env=dict(os.environ,SCAN_ENABLE=str(int(traffic=='scanout')),SCAN_PERIOD='3175',SCAN_LEN='320',SCAN_ACTIVE='480',SCAN_TOTAL='525',SCAN_BASE_HW='0x1800000',STRIKE_SCAN_PERIOD='1000000000',FRAME_ASSET_ROOT=str(assets),FRAME_EXPECTED_ADDRESS=hex(meta['expected_address']),FRAME_BAD_ORACLE=str(int(negative)))
+ clock_hz=capture['build']['config'].get('clock_hz',100000000)
+ if json.loads((ROOT/'build/rtl/rtl.json').read_text()).get('clock_mhz',100)*1000000!=clock_hz:raise RuntimeError('Case clock differs from the simulated platform')
+ # CPU cycles per scanout row at 60 Hz and 525 lines, rounded up (3175 at 100 MHz).
+ env=dict(os.environ,SCAN_ENABLE=str(int(traffic=='scanout')),SCAN_PERIOD=str(-(-clock_hz//31500)),SCAN_LEN='320',SCAN_ACTIVE='480',SCAN_TOTAL='525',SCAN_BASE_HW='0x1800000',STRIKE_SCAN_PERIOD='1000000000',FRAME_ASSET_ROOT=str(assets),FRAME_EXPECTED_ADDRESS=hex(meta['expected_address']),FRAME_BAD_ORACLE=str(int(negative)))
  name='negative' if negative else traffic;log=d/(name+'.log');print('Running complete-frame RTL',game,variant,name,flush=True)
  with log.open('w') as out:proc=subprocess.run([str(rtl/'obj/Vtb_system'),'program.bin','300000000'],cwd=d,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=1800)
  text=log.read_text()
@@ -252,7 +255,7 @@ def run(game,variant,traffic,negative=False):
  uart=text.split('=== UART BEGIN ===')[1].split('=== UART END ===')[0]
  rows=[]
  for m in re.finditer(r'^FRAMERESULT (\d+) (\d+) ([0-9a-f]+) ([0-9a-f]+) ([0-9a-f]+) (\d+) (\d+) (\d+) ([0-9a-f]+)$',uart,re.M):
-  f,c,s,p,a,n,o,e,t=m.groups();row=[int(f),int(s,16),int(p,16),int(a,16),int(n),int(o),int(e),int(t,16)];rows.append(dict(oracle=row,cycles=int(c),simulated_ms=int(c)/100000))
+  f,c,s,p,a,n,o,e,t=m.groups();row=[int(f),int(s,16),int(p,16),int(a,16),int(n),int(o),int(e),int(t,16)];rows.append(dict(oracle=row,cycles=int(c),simulated_ms=int(c)*1000/clock_hz))
  config=capture['build']['config'];ignored={3} if config['kind']=='timing' else set()
  if config.get('workload')=='sprite-probe':ignored=set()
  if config['audio']=='realtime':ignored.update([3,4])

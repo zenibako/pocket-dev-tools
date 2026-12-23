@@ -7,11 +7,11 @@ import copy
 import json
 
 from .model import text, validate_metadata, validate_project_id
-from .profiles import profile_digest, validate_binding, validate_profile
+from .profiles import CLOCKS, profile_digest, validate_binding, validate_profile
 
 
 _CELLS = tuple((variant, clock) for variant in ('os20', 'os25')
-               for clock in (90000000, 100000000))
+               for clock in CLOCKS)
 _COUNTS = ('total', 'profile_bound', 'provisional', 'host', 'simulated',
            'device_observed', 'reported_pass', 'device_reported_pass', 'failures')
 
@@ -79,7 +79,7 @@ def _finish(cell):
 
 
 def coverage_matrix(runs, profiles=(), *, project=None, game=None, case_id=None):
-    """Report all four cells per exact selected workload/application scope.
+    """Report every variant/clock cell per exact selected workload/application scope.
 
     Counts describe imported records, not independent experimental trials. Runs
     with duplicate IDs are rejected. Explicit synthetic fixtures are listed as
@@ -126,7 +126,7 @@ def coverage_matrix(runs, profiles=(), *, project=None, game=None, case_id=None)
             reasons = []
             if dimensions[0] not in ('os20', 'os25'):
                 reasons.append(f'unknown variant: {dimensions[0]}')
-            if dimensions[1] not in (90000000, 100000000):
+            if dimensions[1] not in CLOCKS:
                 reasons.append(f'unknown or unsupported clock_hz: {dimensions[1]}')
             unclassified.append(dict(run_id=run_id, reason='; '.join(reasons),
                                      platform=copy.deepcopy(metadata['platform']), scope=scope,

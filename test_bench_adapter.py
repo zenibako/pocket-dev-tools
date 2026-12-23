@@ -351,6 +351,7 @@ return 0;}
         substitutions = platform[platform.index('/* Device branches compile'):]
         program = '''#include <stdint.h>
 #include <stdlib.h>
+#define FRAME_CPU_HZ 95000000u
 struct of_capabilities {unsigned heap_base,heap_size,cpu_freq_hz;};
 ''' + substitutions + '''
 static int called;static void callback(int a,int b){called++;}
@@ -360,6 +361,7 @@ if(of_file_slot_find("data.win",&slot)!=-1 || slot!=123)return 1;
 if(of_file_async_max_read()!=0 || of_file_dma_stage_alloc(4,4)!=NULL)return 2;
 if(of_file_read_async(4,0,dest,4,callback)!=-1 || called || dest[0]!='a')return 3;
 if(of_file_async_poll() || of_file_async_busy() || of_has_feature(0xffffffffu))return 4;
+if(of_get_caps()->cpu_freq_hz!=95000000u)return 5;
 return 0;}
 '''
         result = self.compile_run(program)

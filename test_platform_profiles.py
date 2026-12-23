@@ -33,9 +33,9 @@ def metadata():
 
 
 class PlatformProfileTests(unittest.TestCase):
-    def test_all_four_variant_clock_cells_validate_without_inference_or_mutation(self):
+    def test_all_variant_clock_cells_validate_without_inference_or_mutation(self):
         for variant in ('os20', 'os25'):
-            for clock in (90000000, 100000000):
+            for clock in (90000000, 95000000, 100000000):
                 with self.subTest(variant=variant, clock=clock):
                     value = profile(variant, clock)
                     before = copy.deepcopy(value)
@@ -68,7 +68,7 @@ class PlatformProfileTests(unittest.TestCase):
 
     def test_rejects_wrong_types_nonfinite_numbers_and_duplicate_features(self):
         invalid = [(None, 'schema_version', True), (None, 'schema_version', 1.0),
-                   (None, 'variant', 'os30'), (None, 'clock_hz', 95000000),
+                   (None, 'variant', 'os30'), (None, 'clock_hz', 96000000),
                    (None, 'clock_hz', True), (None, 'clock_hz', 100000000.0),
                    (None, 'clock_hz', float('inf')), (None, 'id', ''),
                    (None, 'description', None), (None, 'features', ('fpu',)),

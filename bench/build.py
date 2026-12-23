@@ -232,6 +232,8 @@ def build(game, variant, compiler):
                'FRAME_FB_UNCACHED=' + str(int(config['framebuffer'] == 'uncached')),
                'FRAME_CLOCK_COST=' + str(config['clock_cost']),
                'FRAME_AUDIO_REALTIME=' + str(int(config['audio'] == 'realtime'))]
+    if 'clock_hz' in config:
+        defines.append('FRAME_CPU_HZ=' + str(config['clock_hz']) + 'u')
     wraps = ['fopen', 'printf', 'fprintf', 'vfprintf', 'vprintf', 'puts', 'fputs', 'putchar', 'fwrite']
     command = [compiler, *flags, *app_flags, *['-D' + x for x in defines],
                *['-I' + str(p) for p in includes], *map(str, paths),

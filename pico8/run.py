@@ -21,6 +21,7 @@ import route as routes
 import snapshot
 import gc_trace as traces
 import cpu_platform
+import runtimes
 
 IMAGE = 'undertale-vm-os25-frames:local'
 PRIVATE = ROOT / 'experiments/pico8'
@@ -55,11 +56,11 @@ def execute(command, log, timeout=600):
     return code
 
 
-def create(source, archive, name, route=None, platform='os25'):
+def create(source, archive, name, route=None, platform=runtimes.CURRENT_OS20):
     base.verify_inputs()
-    if platform not in ('os20', 'os25'):
+    if platform != 'os25' and platform not in cpu_platform.names():
         raise ValueError('Unsupported Pico8 replay platform')
-    platform_meta = cpu_platform.checked() if platform == 'os20' else None
+    platform_meta = cpu_platform.checked(platform) if platform != 'os25' else None
     if not re.fullmatch('[a-z0-9][a-z0-9-]*', name):
         raise ValueError('Use a simple case name')
     case = PRIVATE / name
@@ -81,7 +82,7 @@ def create(source, archive, name, route=None, platform='os25'):
         shutil.copy2(ROOT / 'fullframe' / filename, case / 'platform' / filename)
     bridge = case / 'platform/bridge.c'
     bridge.write_text(bridge.read_text().replace('frame_expected[3]', 'frame_expected[PICO_MEASURED_FRAMES]'))
-    simulator = (cpu_platform.PLATFORM / 'rtl/obj/Vtb_system' if platform_meta else
+    simulator = (cpu_platform.directory(platform) / 'rtl/obj/Vtb_system' if platform_meta else
                  ROOT / 'build/fullframe/rtl/obj/Vtb_system')
     shutil.copy2(simulator, case / 'simulator')
     records = []
@@ -105,8 +106,8 @@ def create(source, archive, name, route=None, platform='os25'):
                     cpu_lock_sha256=sha(ROOT / 'cpu-lock.json'),
                     cpu_sha256=platform_meta['cpu_sha256'] if platform_meta else sha(base.CPU), simulator_sha256=sha(simulator),
                     platform=platform_meta['provenance'] if platform_meta else 'os25 100MHz; shipped Pico8Pocket uses os20',
-                    platform_name=platform, clock_hz=90000000 if platform_meta else 100000000,
-                    scan_period=2858 if platform_meta else 3175, platform_manifest=platform_meta,
+                    platform_name=platform, clock_hz=platform_meta['clock_hz'] if platform_meta else 100000000,
+                    scan_period=platform_meta['scan_period'] if platform_meta else 3175, platform_manifest=platform_meta,
                     warmup_frames=(route or {}).get('warmup_frames', 180),
                     measured_frames=(route or {}).get('measured_frames', 3), native_frames=(route or {}).get('native_frames', 600), input_seed=7, route=route or {},
                     audio='fixed 48000/FPS pairs per frame; no hardware scheduling',
@@ -122,18 +123,23 @@ def checked(case):
         raise ValueError('Expected an isolated case under experiments/pico8')
     manifest = json.loads((case / 'case.json').read_text())
     platform = manifest.get('platform_name', 'os25')
-    expected_clock = {'os20': 90000000, 'os25': 100000000}
-    if platform not in expected_clock or manifest.get('clock_hz', 100000000) != expected_clock[platform]:
+    if platform == 'os25':
+        clock_hz, scan_period = 100000000, 3175
+    elif platform in cpu_platform.names():
+        clock_hz, scan_period = cpu_platform.identity(platform)
+    else:
         raise ValueError('Invalid CPU platform/clock identity')
-    if manifest.get('scan_period', 3175) != {'os20': 2858, 'os25': 3175}[platform]:
+    if manifest.get('clock_hz', 100000000) != clock_hz:
+        raise ValueError('Invalid CPU platform/clock identity')
+    if manifest.get('scan_period', 3175) != scan_period:
         raise ValueError('Invalid CPU platform/scanout cadence')
-    if platform == 'os20':
+    if platform != 'os25':
         identity = manifest['platform_manifest']
         if (identity['name'] != platform or identity['clock_hz'] != manifest['clock_hz'] or
             identity['cpu_sha256'] != manifest['cpu_sha256'] or
             identity['simulator_sha256'] != manifest['simulator_sha256'] or
             identity['scan_period'] != manifest['scan_period']):
-            raise ValueError('Mismatched os20 platform provenance')
+            raise ValueError('Mismatched CPU platform provenance')
     for name, digest in manifest['files'].items():
         if sha(case / name) != digest:
             raise ValueError('Snapshot changed: ' + name)
@@ -156,7 +162,7 @@ def build(case, reuse_native=None):
                '-Wno-deprecated-declarations',
                '-I' + str(case / 'pico8'), '-I' + str(p / 'include'), '-I' + str(z), '-I' + str(p / '.deps/fake-08/libs/miniz'),
               ] + routes.flags(case / 'pico8')
-    paths = [case / 'pico8/runner.cpp', *[p / 'src/runtime' / n for n in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c']],
+    paths = [case / 'pico8/runner.cpp', *routes.runtime_sources(p / 'src/runtime'),
              *[z / (n + '.c') for n in names], p / '.deps/fake-08/libs/miniz/miniz.c']
     objdir = d / 'native-objects'
     def compile_one(job):
@@ -307,8 +313,8 @@ def finish_replay(case, cart, traffic, negative, code):
         raise ValueError('Preserve previous replay analysis')
     text = (dest / 'rtl.log').read_text()
     manifest = checked(case)
-    if manifest.get('platform_name') == 'os20' and not re.search(r'^PICOCPU 90000000$', text, re.M):
-        raise ValueError('Missing actual os20 MMIO clock validation')
+    if manifest.get('platform_name', 'os25') != 'os25' and not re.search(rf"^PICOCPU {manifest['clock_hz']}$", text, re.M):
+        raise ValueError('Missing actual MMIO clock validation')
     memory = all(token in text for token in ['SDRAM errors=0',
         'R mismatches=0  scanout mismatches=0  rlast slips=0  orphan beats=0  DRAM strikes=0',
         'WCONF: mism=0 spurious=0 exp_fifo=0 aw_fifo=0 run_left=0'])
@@ -472,7 +478,8 @@ def main():
     ap.add_argument('--source', type=Path)
     ap.add_argument('--archive', type=Path)
     ap.add_argument('--name')
-    ap.add_argument('--platform', choices=['os20', 'os25'], default='os25', help='create: separately pinned CPU platform')
+    ap.add_argument('--platform', choices=['os25', *cpu_platform.names()], default=runtimes.CURRENT_OS20,
+                    help='create: CPU platform (default: the os20 of the current runtime; os20 and os25 are the frozen historical models)')
     ap.add_argument('--setup', help='create: Lua expression evaluated once after cart load')
     ap.add_argument('--input', choices=['seed7', 'none'], default='seed7', help='create: button route')
     ap.add_argument('--hash-seed', type=lambda s: int(s, 0), help='create: final unsigned 32-bit Lua hash seed')

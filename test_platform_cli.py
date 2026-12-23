@@ -115,14 +115,14 @@ class PlatformIntegrationTests(unittest.TestCase):
                                     '--project', 'butterscotch', '--output', report_file)
         self.assertEqual(status, 0, err)
         report = json.loads(out)
-        self.assertEqual(len(report['rows'][0]['cells']), 4)
+        self.assertEqual(len(report['rows'][0]['cells']), 6)
         self.assertEqual(report, json.loads(report_file.read_text()))
         self.assertEqual(self.cli('matrix', '--runs', folder, '--output', report_file)[0], 2)
         (folder.parent / 'incomplete').mkdir()
         self.assertEqual(self.cli('matrix', '--runs', folder.parent)[0], 2)
         status, out, err = self.cli('matrix', '--project', 'pico8pocket')
         self.assertEqual(status, 0, err)
-        self.assertEqual([cell['status'] for cell in json.loads(out)['rows'][0]['cells']], ['untested'] * 4)
+        self.assertEqual([cell['status'] for cell in json.loads(out)['rows'][0]['cells']], ['untested'] * 6)
 
 
 if __name__ == '__main__':

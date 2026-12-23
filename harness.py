@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-OS = ROOT / 'inputs/os'
+# Runtime platforms point this at their own pinned tree; the default is the frozen os25 one.
+OS = Path(os.environ.get('HARNESS_OS', ROOT / 'inputs/os'))
 BUILD = ROOT / 'build'
 CPU = OS / 'src/fpga/vendor/vexriscv/VexiiRiscv/VexiiRiscv_os25.v'
 SRC = ROOT / 'inputs/butterscotch/src'
@@ -20,7 +21,6 @@ VARIANTS=['sdram','bram','negative','battle-negative']
 DEFINES = ['USE_FLOAT_REALS', 'NO_RVALUE_INT64', 'ENABLE_WAD16', 'ENABLE_WAD17', 'ENABLE_VM_GML_PROFILER']
 sys.path.insert(0, str(OS / 'tools'))
 from check_pocket_memory_contention import once, pocket_sdram_twin
-from check_pocket_gpu_transport import sdram_parameters
 
 
 def digest(path):
@@ -103,6 +103,47 @@ def firmware():
                                              text=True, check=True).stdout.splitlines()[0]))
 
 
+def sdram_parameters(defs, dest):
+    """Read the production SDRAM controller settings from the preprocessed Pocket top.
+
+    Core 1.0 passes some of them through a localparam (SDRAM_WRITE_PIPE), which
+    the pinned check_pocket_gpu_transport.sdram_parameters rejects.
+    """
+    target = OS / 'src/fpga/targets/pocket'
+    pre = subprocess.run(['verilator', '-E', '-P', '-I' + str(target), '-I' + str(target / 'apf'),
+                          *['+define+' + d for d in defs], str(target / 'core_top.v')],
+                         capture_output=True, text=True, check=True).stdout
+    (dest / 'preprocessed-pocket.v').write_text(pre)
+    pre = re.sub(r'//[^\n]*', '', pre)
+
+    def decimal(value):
+        value = value.strip()
+        if re.fullmatch(r'[A-Za-z_]\w*', value):
+            found = re.findall(r'\blocalparam\s+' + value + r'\s*=\s*([^;]+);', pre)
+            if len(found) != 1:
+                raise ValueError('Unresolved SDRAM parameter: ' + value)
+            value = found[0].strip()
+        match = re.fullmatch(r"(?:\d+'[dD])?(\d+)", value)
+        if not match:
+            raise ValueError('Non-literal SDRAM parameter: ' + value)
+        return int(match[1])
+
+    header = re.sub(r'//[^\n]*', '', (target / 'io_sdram.v').read_text()).split(') (', 1)[0]
+    params = {name: decimal(value) for name, value in
+              re.findall(r'parameter\s+(\w+)\s*=\s*([^,\n]+)', header)}
+    match = re.search(r'io_sdram\s*#\((.*?)\)\s*isr0\s*\(', pre, re.S)
+    if not match:
+        raise ValueError('Production SDRAM instance not found')
+    overrides = re.findall(r'\.(\w+)\(\s*([^()]+)\s*\)', match[1])
+    if len(overrides) != match[1].count('.'):
+        raise ValueError('Unhandled SDRAM parameter expression')
+    for name, value in overrides:
+        if name not in params:
+            raise ValueError('Unknown SDRAM parameter: ' + name)
+        params[name] = decimal(value)
+    return params
+
+
 def rtl(jobs, variant='os25', dest=None, cpu=None, mhz=None, compile_leaf=True):
     if variant not in ('os20', 'os25'):
         raise ValueError('Unsupported Pocket platform')
@@ -111,7 +152,7 @@ def rtl(jobs, variant='os25', dest=None, cpu=None, mhz=None, compile_leaf=True):
     dest = dest or BUILD / 'rtl'
     cpu = cpu or CPU
     # The clock belongs to the platform: the frozen Pico8 os20 runs at 90 MHz, while
-    # runtime platforms (runtimes/*.json) pass their own, e.g. 100 MHz for 19d9d50 os20.
+    # runtime platforms (runtimes/*.json) pass their own, e.g. 95 MHz for ad16c2c os20.
     mhz = mhz or (90 if variant == 'os20' else 100)
     dest.mkdir(exist_ok=True)
     target = OS / 'src/fpga/targets/pocket'
@@ -120,8 +161,7 @@ def rtl(jobs, variant='os25', dest=None, cpu=None, mhz=None, compile_leaf=True):
     defs = subprocess.run(['make', '-s', '--no-print-directory', '-f', 'Makefile', '-f', '-',
                           'VARIANT=' + variant, 'harness-defs'], input=probe, cwd=target,
                           capture_output=True, text=True, check=True).stdout.strip().split()
-    config = dict(variant=dict(target='pocket', variant=variant, defs=' '.join(defs)))
-    memory = sdram_parameters(config, dest)
+    memory = sdram_parameters(defs, dest)
     pre = (dest / 'preprocessed-pocket.v').read_text()
     block = re.search(r'gpu_core\s*#\((.*?)\)\s*gpu\s*\(', pre, re.S).group(1)
     block = re.sub(r'//[^\n]*', '', block)

@@ -1,7 +1,7 @@
 ---
 name: os25-harness
 argument-hint: "[harness: path or host:path of the pocket-dev-tools checkout]"
-description: Test Pico8Pocket on the isolated os20/90 MHz RTL adapter, or Butterscotch Undertale and Deltarune Chapter 1 on the frozen os25 model or the pinned pocket-runtime-19d9d50 os25/os20 platforms (Butterscotch releases ship os20). Use for fixed-seed cart performance comparisons, baseline/candidate output replay, os20-versus-os25 platform comparisons, supported cache/pipeline analysis, sprite probes or hardware calibration evidence.
+description: Test Pico8Pocket on the current core 1.0 os20 RTL platform (95 MHz), or Butterscotch Undertale and Deltarune Chapter 1 on the frozen os25 model or the pinned runtime platforms (default rt95-os20, core 1.0 at 95 MHz). Use for fixed-seed cart performance comparisons, baseline/candidate output replay, os20-versus-os25 platform comparisons, supported cache/pipeline analysis, sprite probes or hardware calibration evidence.
 ---
 
 # openFPGA replay: Pico8Pocket os20 and Butterscotch os25/os20
@@ -9,13 +9,12 @@ description: Test Pico8Pocket on the isolated os20/90 MHz RTL adapter, or Butter
 Use the standalone `pocket-dev-tools` repository (formerly `pocket-harness`) for functional RV32 replay
 and simulated CPU/cache/memory measurements. Desktop captures check broader
 scenes; the harness measures selected target workloads; a Pocket run checks
-actual OS, SD, display/audio and board behavior. Select **os20 at 90 MHz for
-Pico8Pocket performance**. For Butterscotch, the frozen os25 model at 100 MHz
-stays the default for existing baselines; current releases ship the os20
-bitstream of pocket-runtime-19d9d50 (zenibako/butterscotch-pocket#132), so
-replay them with `--cpu-platform rt-os20` beside `rt-os25` (both 100 MHz). Pico8Pocket's
-separate adapter matches its documented CPU configuration; exact equivalence to
-the shipped bitstream and complete hardware timing parity remain unproven.
+actual OS, SD, display/audio and board behavior. New Butterscotch and Pico8Pocket cases
+default to **`rt95-os20`**: the RTL and fitted netlist of pocket-runtime-ad16c2c
+(core 1.0, 95 MHz, 128 KB data cache). Keep using a baseline's own platform when
+extending it: `os25` (frozen, 100 MHz), `rt-os20`/`rt-os25` (19d9d50, 100 MHz) or
+Pico8's `os20` (historical, 90 MHz). FPGA timing and complete hardware timing
+parity remain unproven.
 Do not generalize the bounded cart/scene or game/chapter evidence.
 
 ## Locate and verify
@@ -50,7 +49,7 @@ are intentional. A sibling port edit does not alter the frozen `f1d8542` runner.
 
 | Need | Launcher | Read under the harness root |
 | --- | --- | --- |
-| Pico8Pocket runtime, fixed-seed cart/scene A/B | `pico8/cpu_platform.py`, `pico8/run.py` with explicit `--platform os20` | `pico8/README.md` |
+| Pico8Pocket runtime, fixed-seed cart/scene A/B | `pico8/cpu_platform.py`, `pico8/run.py` (default `rt95-os20`) | `pico8/README.md` |
 | Butterscotch VM leaf events / synthetic interpreter checks | `run.py` | `README.md` |
 | Original complete-frame matrix | `fullframe/run.py`, `fullframe/report.py` | `fullframe/README.md` |
 | A current port revision or optimization | `experiments.py snapshot/run/compare/report` | `bench/README.md` |
@@ -78,22 +77,24 @@ renderer changes when the affected paths are covered.
 
 ## Butterscotch runtime platforms
 
-`experiments.py run --cpu-platform rt-os25|rt-os20` replays on openfpgaCore
-`19d9d50`: its RTL and the exact CPU netlists fitted into the released
-bitstreams, pinned in `runtimes/pocket-runtime-19d9d50.json`. Import once with
+`experiments.py run` replays on `rt95-os20` by default, and `--cpu-platform`
+selects `rt95-os25` (both openfpgaCore `ad16c2c`, 95 MHz), `rt-os20`/`rt-os25`
+(`19d9d50`, 100 MHz) or the frozen `os25`. Each runtime uses its own RTL and the
+exact CPU netlists fitted into its released bitstreams, pinned in `runtimes/*.json`. Import once with
 `python3 runtimes.py import --core CLONE --netlists DIR`; the import checks
 every source and netlist hash. Match the release build with
-`--alignment --loop-align 8`. The default `os25` is the frozen model; compare
-cases only on the same platform, and use `rt-os20` against `rt-os25` (same
+`--alignment --loop-align 8`. Compare
+cases only on the same platform, and use `rt95-os20` against `rt95-os25` (same
 snapshot and configuration) for os20 platform questions. Read the
 [bench README section](../../../bench/README.md#runtime-platforms) for limits.
 
-rt-os20 models dual issue, the 64 KB data cache, radix-4 division and
+The os20 platforms model dual issue, the data cache (128 KB on `rt95-os20`,
+64 KB on `rt-os20`), radix-4 division and
 `--fma-reduced-accuracy` because Verilator runs the fitted netlist. QEMU
 captures use IEEE fused multiply-add, like os25, and have no reduced-FMA mode:
-if an rt-os20 case fails its QEMU oracle while the matching rt-os25 case
+if an os20 case fails its QEMU oracle while the matching os25 case
 passes, compare the two RTL outputs before calling it a port regression. The
-single-lane cache/pipeline observers are not validated on rt-os20.
+single-lane cache/pipeline observers are not validated on os20.
 
 Supported Butterscotch windows are Undertale `flowey` 2400–2402 and Deltarune Chapter 1
 `field` 2800–2802, `bmenu` 3120–3122, `dodge` 3323–3325. These samples are not
@@ -107,16 +108,15 @@ for full-frame cycles.
 
 Read `pico8/README.md` and [the Pico8 workflow](references/workflows.md#pico8pocket-os20-performance).
 Verify the existing platform with `python3 pico8/cpu_platform.py verify`; build
-once if `build/platforms/os20` is absent. Preserve incomplete builds and inspect
+once if `build/platforms/rt95-os20` is absent (import the runtime first). Preserve incomplete builds and inspect
 logs before the documented wrapper-only `rtl` resume. Never overwrite completed
 platform evidence or frozen inputs.
 
-Create fresh baseline/candidate cases with explicit
-`--platform os20 --hash-seed 0x5eed1234 --measure-frames 12`. Both CLI and Python
-API defaults remain os25, so omitting the platform repeats the old mismatch.
-Require `case.json` to record `platform_name=os20`, `clock_hz=90000000` and CPU/
+Create fresh baseline/candidate cases with
+`--hash-seed 0x5eed1234 --measure-frames 12`; the platform defaults to `rt95-os20`.
+Require `case.json` to record `platform_name=rt95-os20`, `clock_hz=95000000` and CPU/
 simulator provenance; native/QEMU must confirm `PICOSEED 1592594996`, and RTL
-must confirm `PICOCPU 90000000` from MMIO. `luai_makeseed()` alone does not fix
+must confirm `PICOCPU 95000000` from MMIO. `luai_makeseed()` alone does not fix
 the final address-mixed Lua seed. Production seeding remains unchanged.
 
 Use matching setup/input, frame window, audio model, compiler/alignment and BRAM
@@ -130,8 +130,8 @@ Standard runner commands export channel hashes, not raw channels or a cross-case
 comparison. Use a separately reviewed collector for byte comparisons, or report
 hash agreement with byte identity unverified.
 
-os20 timing uses the recorded 90 MHz clock. Preserve historical os25 cases at
-their original 100 MHz; clock rescaling cannot reproduce the different CPU and
+Timing uses each case's recorded clock. Preserve historical 90 MHz os20 and
+100 MHz os25 cases as they are; clock rescaling cannot reproduce the different CPU and
 cache configuration. Existing single-lane os25 cache/pipeline observers are not
 validated for dual-issue os20. Resolve the production runtime from Pico8Pocket's
 `scripts/fetch-deps.sh`; keep its bitstream, OS and loader as a matched release
@@ -175,9 +175,9 @@ RTL. The outside-view call agreed within 0.13%. This controlled generated-sprite
 run does not explain the older ~19.9 microsecond v0.7 game probe or establish
 full-frame parity. Do not apply a universal calibration multiplier.
 
-Call RTL timings **simulated**, using each case's recorded clock: 90 MHz for
-Pico8Pocket os20, 100 MHz for Butterscotch os25 and for both 19d9d50 runtime
-platforms. Refill latency is not CPU stall,
+Call RTL timings **simulated**, using each case's recorded clock: 95 MHz for
+the ad16c2c platforms, 100 MHz for 19d9d50 and the frozen os25, 90 MHz for the
+historical Pico8Pocket os20. Refill latency is not CPU stall,
 overlapping masks cannot be summed, and a disjoint presentation priority is not
 recoverable speedup. Supported os25 architectural retirement/CPI uses observer
 v3 CommitService; do not substitute the older commit-decision count or apply

@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#ifndef FRAME_CPU_HZ
+#define FRAME_CPU_HZ 100000000u
+#endif
 static uint8_t *buffers[2];
 static int draw_buf;
 static uint8_t *presented;
@@ -12,7 +15,7 @@ static unsigned audio_last,audio_fraction;
 static unsigned cycles(void){return frame_host?0:*(volatile unsigned*)0x40000004u;}
 void frame_clock_read(void){frame_clock_reads++;if(!frame_host && FRAME_CLOCK_COST){unsigned start=cycles();while(cycles()-start<FRAME_CLOCK_COST){}}}
 static void consume(unsigned n){frame_audio_consumed+=n;if(n>frame_audio_queued){frame_audio_underruns+=n-frame_audio_queued;frame_audio_queued=0;}else frame_audio_queued-=n;}
-static void audio_poll(void){if(FRAME_AUDIO_REALTIME && !frame_host){unsigned now=cycles();unsigned long long units=(unsigned long long)(now-audio_last)*48000u+audio_fraction;audio_last=now;consume(units/100000000u);audio_fraction=units%100000000u;}}
+static void audio_poll(void){if(FRAME_AUDIO_REALTIME && !frame_host){unsigned now=cycles();unsigned long long units=(unsigned long long)(now-audio_last)*48000u+audio_fraction;audio_last=now;consume(units/FRAME_CPU_HZ);audio_fraction=units%FRAME_CPU_HZ;}}
 void frame_platform_begin(void){audio_last=cycles();if(!FRAME_AUDIO_REALTIME || frame_host)consume(800);}
 void frame_platform_end(void){audio_poll();}
 static of_video_mode_t mode={320,240,640,OF_VIDEO_MODE_RGB555,0};
@@ -64,7 +67,7 @@ void *of_file_dma_stage_alloc(uint32_t size,uint32_t align){(void)size;(void)ali
 int of_file_read_async(int slot,uint32_t offset,void *dest,uint32_t size,void (*callback)(int,int)){(void)slot;(void)offset;(void)dest;(void)size;(void)callback;return -1;}
 int of_file_async_poll(void){return 0;}
 int of_file_async_busy(void){return 0;}
-static const struct of_capabilities capabilities={.heap_base=0x10800000,.heap_size=51u*1024u*1024u,.cpu_freq_hz=100000000};
+static const struct of_capabilities capabilities={.heap_base=0x10800000,.heap_size=51u*1024u*1024u,.cpu_freq_hz=FRAME_CPU_HZ};
 const struct of_capabilities *of_get_caps(void){return &capabilities;}
 int of_has_feature(uint32_t feature){(void)feature;return 0;}
 

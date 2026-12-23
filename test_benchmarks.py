@@ -167,6 +167,21 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_report('harness-revision', json.dumps(invalid).encode(), meta)
 
+    def test_simulation_import_uses_the_recorded_platform_and_clock(self):
+        meta = metadata(rows=['frame:2400'])
+        meta['platform'].update(variant='os20', clock_hz=95000000)
+        config = dict(game='undertale', mode='speed', window='flowey', variant='bram',
+                      cpu_platform='rt95-os20', clock_hz=95000000)
+        case = dict(config=config, revision=meta['build']['source_revision'],
+                    rows=[dict(oracle=[2400], cycles=95000, simulated_ms=1)])
+        result = parse_report('harness-revision', json.dumps(dict(cases=[case])).encode(), meta)
+        self.assertEqual(result['rows'][0]['metrics']['simulated_frame_us'], 1000)
+        for field, value in [('variant', 'os25'), ('clock_hz', 100000000)]:
+            wrong = copy.deepcopy(meta)
+            wrong['platform'][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'recorded os20'):
+                parse_report('harness-revision', json.dumps(dict(cases=[case])).encode(), wrong)
+
     def test_metadata_rejects_missing_roster_boolean_counts_and_nonfinite_values(self):
         for field, value in [('expected_rows', []), ('warmup_frames', True),
                              ('target_hz', float('inf'))]:

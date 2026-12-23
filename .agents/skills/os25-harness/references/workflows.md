@@ -34,11 +34,11 @@ snapshot and retain the baseline evidence; rebuild and recapture that candidate.
 
 | Workload | Command / evidence | What it exercises |
 | --- | --- | --- |
-| Pico8Pocket fixed-seed cart/scene A/B on os20 | `python3 pico8/cpu_platform.py verify`; `python3 pico8/run.py create --platform os20`; `pico8/README.md` | Native/QEMU checkpoint and indexed pixel/palette/PCM oracles, quiet/scanout RTL runtime replay at 90 MHz |
+| Pico8Pocket fixed-seed cart/scene A/B on os20 | `python3 pico8/cpu_platform.py verify`; `python3 pico8/run.py create`; `pico8/README.md` | Native/QEMU checkpoint and indexed pixel/palette/PCM oracles, quiet/scanout RTL runtime replay at 95 MHz (core 1.0) |
 | Synthetic and captured VM events | `python3 run.py all --jobs 4`; `build/results.json` | BC16/BC17 interpreter and value/variable handling; six captured leaf events use checked builtin transcripts |
 | Complete battle frames | `python3 fullframe/run.py run`; `build/fullframe/results.json` after `python3 fullframe/report.py` | Consecutive real game-loop iterations, all reached scripts/builtins, collision, software rendering and audio mixing |
 | Revision experiments | `python3 experiments.py`; bench/README.md (`bench/README.md` under the harness root) | Frozen revisions, cross-build pixels/PCM, separate traced/timing ELFs, both modes and additional Deltarune windows |
-| Butterscotch on its shipping runtime | `python3 runtimes.py import ...`, then `experiments.py run --cpu-platform rt-os20` and `rt-os25`; bench/README.md#runtime-platforms | pocket-runtime-19d9d50 RTL with the netlists fitted into its released os20/os25 bitstreams; dual issue and reduced-accuracy FMA on os20 |
+| Butterscotch on its shipping runtime | `python3 runtimes.py import ...`, then `experiments.py run` (`rt95-os20`) and `--cpu-platform rt95-os25`; bench/README.md#runtime-platforms | pocket-runtime-ad16c2c RTL with the netlists fitted into its released os20/os25 bitstreams; dual issue and reduced-accuracy FMA on os20 |
 | Passive cache/pipeline profile | `python3 cache_profile.py --case EXACT_CASE`; cacheprobe/README.md (`cacheprobe/README.md` under the harness root) | I/D refills, architectural retirement/CPI, dependencies, FPU/divider/store-buffer waits and branch recovery; unchanged CPU/firmware in independent copies |
 | Sprite-culling microprobe | `python3 sprite_probe.py --snapshot NAME`; spriteprobe/README.md (`spriteprobe/README.md` under the harness root) | Pinned staged renderer probe, renderer/GML profiling disabled, 24 repeated call batches with strict oracles and passive pipeline counters |
 | Identical-ELF hardware calibration | `python3 calibration.py`; calibration/README.md (`calibration/README.md` under the harness root) | One normal SDK ELF with separate bare RTL entry, asset-free arithmetic/memory/renderer probes, 72 intervals, QEMU/RTL oracles and prepared hardware payload |
@@ -51,7 +51,8 @@ Use the separate `pico8/` adapter for Pico8Pocket, introduced in harness commit
 skill: the `harness` argument, `OS25_HARNESS_ROOT`, then a sibling `pocket-harness`
 or legacy `openfpga-os25-harness` checkout, asking once if none is found.
 
-If `build/platforms/os20` is absent, build once with
+If `build/platforms/rt95-os20` is absent, import the runtime (`runtimes.py import`)
+and build once with
 `python3 pico8/cpu_platform.py build --jobs 4`. If it exists without
 `platform.json`, preserve failure evidence and inspect the logs; the documented
 `rtl` action resumes wrapper compilation after successful CPU generation. An
@@ -61,7 +62,7 @@ existing completed platform is verified, never rebuilt in place.
 python3 run.py verify
 python3 pico8/cpu_platform.py verify
 python3 pico8/run.py create --source SOURCE --archive CARTS_ZIP \
-  --name NEW_CASE --platform os20 --hash-seed 0x5eed1234 --measure-frames 12
+  --name NEW_CASE --hash-seed 0x5eed1234 --measure-frames 12
 python3 pico8/run.py build --case EXACT_CASE
 python3 pico8/run.py native --case EXACT_CASE --cart CART_ID
 python3 pico8/run.py capture --case EXACT_CASE --cart CART_ID
@@ -72,12 +73,12 @@ python3 pico8/run.py report --case EXACT_CASE
 ```
 
 Create baseline/candidate cases from separate dependency-prepared source copies
-under new names; keep source revision/status and file inventories. Always pass
-`--platform os20`: the CLI and Python API still default to os25. Require recorded
-`platform_name=os20`, `clock_hz=90000000`, CPU/simulator identity and matching
+under new names; keep source revision/status and file inventories. The
+platform defaults to `rt95-os20`. Require recorded
+`platform_name=rt95-os20`, `clock_hz=95000000`, CPU/simulator identity and matching
 route/configuration. The final hash seed is checked in native/QEMU through
 `PICOSEED 1592594996`; overriding only `luai_makeseed()` leaves address mixing.
-RTL reads the actual MMIO clock register and emits `PICOCPU 90000000`.
+RTL reads the actual MMIO clock register and emits `PICOCPU 95000000`.
 
 Use `--setup`, `--input`, `--warmup-frames`, `--measure-frames` and
 `--trace-frames` to reach the selected scene. Distinguish a reconstructed scene
@@ -97,16 +98,18 @@ device-state import requires separate, validated import evidence. Resolve cart
 IDs from each case inventory. Runtime changes use separate source snapshots;
 authorized cart Lua changes use distinct cart archives with recorded hashes.
 
-`report` calculates simulated runtime capacity as `90000000 / mean_cycles`,
+`report` calculates simulated runtime capacity as `clock_hz / mean_cycles`,
 and caps the FPS estimate at the cart's target. Keep historical os25 evidence
 with its original 100 MHz clock; converting by frequency alone cannot model
-dual issue, smaller data cache, divider/FPU or refresh changes. Existing os25
+dual issue, data cache, divider/FPU or refresh changes. Existing os25
 single-lane instruction/pipeline observers are not validated for os20.
 
-The os20 platform uses frozen OS `8318f25`, dual issue at 90 MHz, 32 KiB I-cache,
+`rt95-os20` uses the RTL and fitted netlist of pocket-runtime-ad16c2c: dual issue at
+95 MHz, 128 KiB D-cache and 700-cycle SDRAM refresh. The rest of this section is
+about the historical `--platform os20`, which uses frozen OS `8318f25`, dual issue at 90 MHz, 32 KiB I-cache,
 64 KiB D-cache, reduced-accuracy FMA, 4-slot/32-op store buffer and 660-cycle
 SDRAM refresh. Pico8Pocket's `scripts/fetch-deps.sh` identifies the production
-runtime (currently `openfpgaCore` release `pocket-runtime-a58aacd`). Its CPU/cache/
+runtime (`pocket-runtime-a58aacd` when this was checked). Its CPU/cache/
 SDRAM source profile agrees with the frozen adapter, but save-state gateware and
 firmware differ. Keep `os20.rbf_r`, `os.bin` and `loader.bin` from one pinned
 release: the bitstream's BRAM contents and OS must match builds. Recheck source
@@ -121,25 +124,25 @@ label it physical Pocket FPS or transfer Butterscotch's os25 calibration to it.
 
 ## Butterscotch runtime platforms (os20 releases)
 
-Butterscotch releases ship the os20 bitstream of pocket-runtime-19d9d50 since
-zenibako/butterscotch-pocket#132. The frozen `os25` model remains the default
-for existing baselines and regression rosters. For the shipping platform:
+`experiments.py run` defaults to `rt95-os20`, the os20 of pocket-runtime-ad16c2c
+(core 1.0). Regression rosters keep the platform their baseline recorded. For the
+current runtime:
 
 ```sh
 python3 runtimes.py import --core /path/to/openfpgaCore --netlists /path/to/VexiiRiscv
 python3 runtimes.py verify
 python3 experiments.py run --snapshot CANDIDATE --game undertale --window flowey --kind both \
-  --alignment --loop-align 8 --cpu-platform rt-os20
+  --alignment --loop-align 8
 python3 experiments.py run --snapshot CANDIDATE --game undertale --window flowey --kind both \
-  --alignment --loop-align 8 --cpu-platform rt-os25
+  --alignment --loop-align 8 --cpu-platform rt95-os25
 ```
 
-`runtimes/pocket-runtime-19d9d50.json` pins the commit, every exported RTL
+`runtimes/pocket-runtime-ad16c2c.json` pins the commit, every exported RTL
 source and the os20/os25 netlist hashes, plus the released bitstream hashes
-those netlists were fitted into. The clock comes from the lock (100 MHz for
+those netlists were fitted into. The clock comes from the lock (95 MHz for
 both). Each platform builds once, keyed by adapter and netlist hash.
 
-For float/FMA questions compare rt-os20 with rt-os25 RTL outputs of the same
+For float/FMA questions compare rt95-os20 with rt95-os25 RTL outputs of the same
 snapshot and configuration; the QEMU oracle implements IEEE fused multiply-add
 like os25 and cannot model os20's reduced-accuracy FMA. Deltarune `field`
 currently fails its QEMU state oracle at frame 2801 on every platform; use
@@ -332,7 +335,7 @@ Original full-frame timing includes opcode tracing and the harness
 platform/allocator;
 validation and UART output are outside the timed loop. The first frame has cold
 caches. Compare matching game windows, seeds, binaries and traffic settings;
-`simulated_ms` converts cycles assuming 100 MHz. Do not label these values as
+`simulated_ms` converts cycles at the case's recorded clock. Do not label these values as
 measured Pocket FPS or compare them directly with device benchmark rows.
 
 The original harness bounds its heap to about 51 MiB and the SDK application map,
