@@ -472,7 +472,7 @@ def main():
     run.add_argument('--loop-align', type=int, choices=[8, 16, 32, 64],
                      help='loop alignment with --alignment (default 64; the 19d9d50 SDK uses 8)')
     run.add_argument('--cpu-platform', default=runtimes.CURRENT_OS20, choices=['os25', *runtimes.platforms()],
-                     help='os25 = frozen model (default); rt-* = a pinned runtime from runtimes/*.json')
+                     help='default: rt95-os20, the os20 of the current runtime; rt* = a pinned runtime from runtimes/*.json; os25 = frozen model')
     run.add_argument('--extra-cflags', default='', help='Ordered -DNAME[=VALUE]/-UNAME experiment switches')
     run.add_argument('--variant', choices=['sdram', 'bram'], default='bram')
     run.add_argument('--traffic', choices=['quiet', 'scanout'], default='quiet')
