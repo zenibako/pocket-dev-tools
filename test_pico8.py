@@ -23,7 +23,6 @@ spec.loader.exec_module(api)
 
 class BenchmarkTests(unittest.TestCase):
     def test_runtime_sources_follow_the_snapshot(self):
-        import route
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
             for name in ['runtime.cpp', 'cart.c', 'cart_png.c', 'audio.c', 'bbs.c']:
