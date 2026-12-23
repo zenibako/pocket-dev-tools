@@ -172,7 +172,8 @@ source revision must contain the intended focused/exhaustive benchmark work.
 `harness-revision` accepts the `experiments.py report` JSON with `cases`, one
 selected case per import. Expected rows are `frame:<number>`. It preserves
 configurations, reported negative-oracle status, substitutions and exclusions.
-The adapter retains the report's original os25/100 MHz cycle model. Collection
+The metadata platform must match the variant and clock the report recorded (os25 at
+100 MHz when it recorded neither). Collection
 archives that report; run the original verifier to recheck private source,
 capture, ELF and RTL provenance before treating its simulation result as current.
 

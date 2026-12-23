@@ -211,18 +211,20 @@ def _harness(raw, metadata, index):
         raise ValueError('simulation game/project differs from metadata')
     if config['mode'] != metadata['case']['mode'] or case['revision'] != metadata['build']['source_revision']:
         raise ValueError('simulation mode/revision differs from metadata')
+    # experiments.py records platform and clock only where they differ from the frozen os25 model.
+    clock_hz = number(config.get('clock_hz', 100000000), 'simulation clock', integer=True, minimum=1)
+    variant = config.get('cpu_platform', 'os25').rsplit('-', 1)[-1]
     rows = []
     for row in case['rows']:
         cycles = number(row['cycles'], 'simulation cycles', integer=True, minimum=1)
         milliseconds = number(row['simulated_ms'], 'simulated milliseconds')
         frame = number(row['oracle'][0], 'simulation frame', integer=True)
-        # Existing revision reports explicitly use the 100 MHz os25 model.
-        if abs(milliseconds - cycles / 100000) > 0.000001:
+        if abs(milliseconds - cycles * 1000 / clock_hz) > 0.000001:
             raise ValueError('simulation cycles/ms disagree at the source model clock')
         rows.append(_row(f'frame:{frame}', dict(frame_cycles=cycles,
-                         simulated_frame_us=cycles / 100), 1))
-    if metadata['platform']['variant'] != 'os25' or metadata['platform']['clock_hz'] != 100000000:
-        raise ValueError('revision report requires its original os25/100MHz platform')
+                         simulated_frame_us=cycles * 1000000 / clock_hz), 1))
+    if metadata['platform']['variant'] != variant or metadata['platform']['clock_hz'] != clock_hz:
+        raise ValueError(f'revision report requires its recorded {variant}/{clock_hz} Hz platform')
     # Only the application snapshot is expected to change across revisions.
     # Preserve adapter/launcher hashes and future model settings automatically.
     context = {key: val for key, val in config.items() if key not in ('snapshot', 'snapshot_sha256')}

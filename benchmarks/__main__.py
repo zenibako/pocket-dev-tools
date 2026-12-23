@@ -78,7 +78,7 @@ def main(argv=None):
         action.add_argument('--cpu-config', required=True, type=Path)
         if name == 'create':
             action.add_argument('--output', type=Path, required=True)
-    matrix = commands.add_parser('matrix', help='report four-cell coverage without aggregating timings')
+    matrix = commands.add_parser('matrix', help='report os20/os25 clock coverage without aggregating timings')
     matrix.add_argument('--runs', type=Path, nargs='+', default=[])
     matrix.add_argument('--profiles', type=Path, nargs='+', default=[])
     matrix.add_argument('--project', type=validate_project_id, help='project ID, including a new project')

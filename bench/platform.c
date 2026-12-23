@@ -67,7 +67,7 @@ void *of_file_dma_stage_alloc(uint32_t size,uint32_t align){(void)size;(void)ali
 int of_file_read_async(int slot,uint32_t offset,void *dest,uint32_t size,void (*callback)(int,int)){(void)slot;(void)offset;(void)dest;(void)size;(void)callback;return -1;}
 int of_file_async_poll(void){return 0;}
 int of_file_async_busy(void){return 0;}
-static const struct of_capabilities capabilities={.heap_base=0x10800000,.heap_size=51u*1024u*1024u,.cpu_freq_hz=100000000};
+static const struct of_capabilities capabilities={.heap_base=0x10800000,.heap_size=51u*1024u*1024u,.cpu_freq_hz=FRAME_CPU_HZ};
 const struct of_capabilities *of_get_caps(void){return &capabilities;}
 int of_has_feature(uint32_t feature){(void)feature;return 0;}
 
